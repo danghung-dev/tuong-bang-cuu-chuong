@@ -645,6 +645,32 @@
       font-size: .96rem;
     }
 
+    .weak-info {
+      background: rgba(255,247,198,.85);
+      border: 2px solid #ffc300;
+      border-radius: 14px;
+      padding: 10px 14px;
+      font-size: .92rem;
+      margin-top: 10px;
+      display: none;
+    }
+
+    .weak-info.show { display: block; }
+
+    .mode-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: .84rem;
+      font-weight: 800;
+    }
+    .mode-badge.auto { background: #e0f7e9; color: #0a7e45; border: 2px solid #34c97a; }
+    .mode-badge.test { background: #fff0e0; color: #b35a00; border: 2px solid #ffb703; }
+
+    .boss-dead { filter: grayscale(0.6) sepia(0.3) brightness(0.75); }
+
     .overlay {
       position: fixed;
       inset: 0;
@@ -866,7 +892,15 @@
           <div class="chips" id="tableChips"></div>
 
           <div class="options">
-            <div class="option-card">
+            <div class="option-card" style="grid-column:1/-1;">
+              <label for="gameMode">Chế độ chơi</label>
+              <select id="gameMode">
+                <option value="normal">Thường – chọn bảng tùy ý, có đếm giờ</option>
+                <option value="auto">Tự động – luyện điểm yếu toàn bộ 2–9</option>
+                <option value="test">Bài kiểm tra – 15 câu ngẫu nhiên</option>
+              </select>
+            </div>
+            <div class="option-card" id="gameTimeCard">
               <label for="gameTime">Thời gian mỗi trận (giây)</label>
               <input id="gameTime" type="number" min="20" max="180" value="75" />
             </div>
@@ -886,6 +920,8 @@
             </div>
           </div>
 
+          <div class="weak-info" id="weakListInfo"></div>
+
           <div class="buttons">
             <button class="primary" id="startGameBtn">Bắt đầu trận boss</button>
             <button class="secondary" id="quickSelectBtn">Chọn nhanh tất cả 2–9</button>
@@ -903,6 +939,7 @@
             <code>assets/mario-avatar.png</code>
             <code>assets/mario-cannon.png</code>
             <code>assets/fake-browser-boss.png</code>
+            <code>assets/fake-browser-boss-dead.png</code>
             <code>assets/bg-park.png</code>
           </div>
           <div class="mini-list">
@@ -963,7 +1000,7 @@
             </div>
             <div class="timer-ring" id="timerRing">
               <div>
-                <small>Thời gian</small>
+                <small id="timerLabel">Thời gian</small>
                 <div id="timerText">75</div>
               </div>
             </div>
@@ -1139,8 +1176,8 @@
 
   <script>
     const STORAGE_KEY = 'mario-math-boss-v1';
-    const DEFAULT_TIME = 75;
-    const SLOW_THRESHOLD_MS = 4500;
+    const DEFAULT_TIME = 150;
+    const SLOW_THRESHOLD_MS = 10000;
 
     const state = {
       soundEnabled: true,
@@ -1218,6 +1255,7 @@
         totalWrong: 0,
         questions: {},
         sessions: [],
+        weakList: {},
       };
     }
 
@@ -1231,7 +1269,96 @@
       safe.totalWrong = Number(db.totalWrong || 0);
       safe.questions = db.questions && typeof db.questions === 'object' ? db.questions : {};
       safe.sessions = Array.isArray(db.sessions) ? db.sessions.slice(-50) : [];
+      safe.weakList = db.weakList && typeof db.weakList === 'object' ? db.weakList : {};
       return safe;
+    }
+
+    // ── Weak list helpers ──────────────────────────────────────────────────────
+
+    function initWeakListIfNeeded() {
+      if (!state.db.weakList) state.db.weakList = {};
+      for (let a = 2; a <= 9; a++) {
+        for (let b = 1; b <= 10; b++) {
+          const key = `${a}x${b}`;
+          if (!(key in state.db.weakList)) {
+            state.db.weakList[key] = { streak: 0 };
+          }
+        }
+      }
+    }
+
+    function resetWeakList() {
+      state.db.weakList = {};
+      for (let a = 2; a <= 9; a++) {
+        for (let b = 1; b <= 10; b++) {
+          state.db.weakList[`${a}x${b}`] = { streak: 0 };
+        }
+      }
+    }
+
+    function weakListCount() {
+      return Object.keys(state.db.weakList || {}).length;
+    }
+
+    function updateWeakList(key, isCorrect, ms) {
+      if (!state.db.weakList) state.db.weakList = {};
+      if (!isCorrect ) {
+        state.db.weakList[key] = { streak: 0 };
+      } else {
+        const entry = state.db.weakList[key];
+        if (entry !== undefined) {
+          entry.streak = (entry.streak || 0) + 1;
+          if (entry.streak >= 3) {
+            delete state.db.weakList[key];
+          }
+        }
+      }
+    }
+
+    function makeWeakPool() {
+      if (!state.db.weakList) return [];
+      const pool = [];
+      Object.entries(state.db.weakList).forEach(([key, entry]) => {
+        const parts = key.split('x');
+        const a = Number(parts[0]);
+        const b = Number(parts[1]);
+        const streak = (entry && entry.streak) || 0;
+        const weight = streak === 0 ? 4 : streak === 1 ? 2 : 1;
+        const w = (state.game && state.game.recentKeys.includes(key)) ? weight * 0.35 : weight;
+        pool.push({ key, a, b, answer: a * b, weight: w });
+      });
+      return pool;
+    }
+
+    function makeTestPool() {
+      const pool = [];
+      for (let a = 2; a <= 9; a++) {
+        for (let b = 1; b <= 10; b++) {
+          const key = `${a}x${b}`;
+          const w = (state.game && state.game.recentKeys.includes(key)) ? 0.35 : 1;
+          pool.push({ key, a, b, answer: a * b, weight: w });
+        }
+      }
+      return pool;
+    }
+
+    function refreshWeakListInfo() {
+      const el = document.getElementById('weakListInfo');
+      const modeEl = document.getElementById('gameMode');
+      if (!el || !modeEl) return;
+      const mode = modeEl.value;
+      if (mode === 'auto') {
+        initWeakListIfNeeded();
+        const count = weakListCount();
+        const total = 64;
+        const mastered = total - count;
+        el.innerHTML = count === 0
+          ? '<strong>Xuất sắc!</strong> Bé đã thành thạo toàn bộ bảng cửu chương 2–9. Danh sách sẽ được khởi động lại.'
+          : `Danh sách luyện tập: <strong>${count} / ${total}</strong> phép tính cần ôn. Đã thành thạo: <strong>${mastered}</strong>.`;
+        el.classList.add('show');
+      } else {
+        el.classList.remove('show');
+      }
     }
 
     function saveDb() {
@@ -1408,7 +1535,15 @@
 
     function nextQuestion() {
       if (!state.game) return;
-      const pool = makePool(state.game.tables);
+      let pool;
+      if (state.game.mode === 'auto') {
+        pool = makeWeakPool();
+        if (!pool.length) { endGame(true); return; }
+      } else if (state.game.mode === 'test') {
+        pool = makeTestPool();
+      } else {
+        pool = makePool(state.game.tables);
+      }
       const pick = weightedPick(pool);
       state.game.currentQuestion = {
         ...pick,
@@ -1423,14 +1558,33 @@
     }
 
     function startGame() {
-      const tables = selectedTablesOrDefault();
-      const totalTime = clamp(Number(els.gameTime.value) || DEFAULT_TIME, 20, 180);
+      const modeEl = document.getElementById('gameMode');
+      const mode = modeEl ? modeEl.value : 'normal';
+
+      let tables, totalTime, bossHp;
+      if (mode === 'auto') {
+        tables = [2,3,4,5,6,7,8,9];
+        initWeakListIfNeeded();
+        if (weakListCount() === 0) resetWeakList();
+        const wc = weakListCount();
+        bossHp = Math.max(60, wc * 4);
+        totalTime = clamp(Number(els.gameTime.value) || DEFAULT_TIME, 20, 180);
+      } else if (mode === 'test') {
+        tables = [2,3,4,5,6,7,8,9];
+        bossHp = 15;
+        totalTime = Infinity;
+      } else {
+        tables = selectedTablesOrDefault();
+        totalTime = clamp(Number(els.gameTime.value) || DEFAULT_TIME, 20, 180);
+        bossHp = 90 + (tables.length - 1) * 22;
+      }
+
       state.selectedTables = tables;
       state.soundEnabled = els.musicToggle.value === 'on';
       ensureAudio();
 
-      const bossHp = 90 + (tables.length - 1) * 22;
       state.game = {
+        mode,
         tables,
         totalTime,
         timeLeft: totalTime,
@@ -1448,12 +1602,20 @@
         wrongStreak: 0,
       };
 
+      // Reset boss to alive image
+      const bossImg = els.boss.querySelector('img');
+      if (bossImg) { bossImg.src = 'assets/fake-browser-boss.png'; bossImg.classList.remove('boss-dead'); }
+
+      // Update timer label
+      const timerLabel = document.getElementById('timerLabel');
+      if (timerLabel) timerLabel.textContent = mode === 'test' ? 'Câu đúng' : 'Thời gian';
+
       updateHud();
       screen('game');
       closeOverlay();
       nextQuestion();
       SFX.ready();
-      startTimerLoop();
+      if (mode !== 'test') startTimerLoop();
     }
 
     function startTimerLoop() {
@@ -1515,6 +1677,7 @@
       });
       stats.recent = stats.recent.slice(-10);
       setQuestionStats(key, stats);
+      updateWeakList(key, isCorrect, responseMs);
 
       if (isCorrect) state.db.totalCorrect += 1;
       else state.db.totalWrong += 1;
@@ -1524,14 +1687,21 @@
     function updateHud() {
       if (!state.game) return;
       const g = state.game;
-      els.timerText.textContent = Math.ceil(g.timeLeft);
+      if (g.mode === 'test') {
+        els.timerText.textContent = `${g.correct}/15`;
+      } else {
+        els.timerText.textContent = Math.ceil(g.timeLeft);
+      }
       els.correctCount.textContent = g.correct;
       els.wrongCount.textContent = g.wrong;
       els.fastestTime.textContent = g.fastestMs ? formatMs(g.fastestMs) : '-';
       const hpPercent = clamp((g.bossHp / g.bossMaxHp) * 100, 0, 100);
       els.bossHpBar.style.width = hpPercent + '%';
-      els.bossHpText.textContent = `HP: ${Math.max(0, Math.ceil(g.bossHp))} / ${g.bossMaxHp}`;
-      els.selectedTablesText.textContent = `Bảng: ${g.tables.join(', ')}`;
+      els.bossHpText.textContent = g.mode === 'test'
+        ? `Câu: ${g.correct} / 15`
+        : `HP: ${Math.max(0, Math.ceil(g.bossHp))} / ${g.bossMaxHp}`;
+      const modeLabel = g.mode === 'auto' ? 'Tự động' : g.mode === 'test' ? 'Kiểm tra' : `Bảng: ${g.tables.join(', ')}`;
+      els.selectedTablesText.textContent = modeLabel;
       g.phase = hpPercent <= 35 ? 3 : hpPercent <= 70 ? 2 : 1;
       els.bossPhaseTag.textContent = `Vòng ${g.phase}`;
     }
@@ -1602,7 +1772,7 @@
         state.game.wrongStreak = 0;
         if (!state.game.fastestMs || ms < state.game.fastestMs) state.game.fastestMs = ms;
         const speed = speedFromTime(ms);
-        const damage = damageFromSpeed(speed);
+        const damage = state.game.mode === 'test' ? 1 : damageFromSpeed(speed);
         state.game.bossHp = Math.max(0, state.game.bossHp - damage);
         els.speedBar.style.width = `${Math.round(speed * 100)}%`;
         els.speedLabel.textContent = speed > 0.8 ? 'Siêu nhanh!' : speed > 0.55 ? 'Rất tốt!' : speed > 0.35 ? 'Tốt!' : 'Trúng rồi!';
@@ -1673,8 +1843,15 @@
 
       if (win) {
         SFX.win();
-        els.resultTitle.textContent = 'Chiến thắng!';
-        els.resultMessage.textContent = 'Bé đã hạ boss Browser giả mạo rồi!';
+        const bossImg = els.boss.querySelector('img');
+        if (bossImg) { bossImg.src = 'assets/fake-browser-boss-dead.png'; bossImg.classList.add('boss-dead'); }
+        const isAuto = state.game.mode === 'auto';
+        const isTest = state.game.mode === 'test';
+        els.resultTitle.textContent = isTest ? 'Kiểm tra hoàn thành!' : 'Chiến thắng!';
+        els.resultMessage.textContent = isAuto
+          ? `Bé đã luyện xong ${state.game.correct} phép tính trong danh sách yếu!`
+          : isTest ? 'Bé đã trả lời đúng 15 câu. Xuất sắc!'
+          : 'Bé đã hạ boss Browser giả mạo rồi!';
       } else {
         SFX.lose();
         els.resultTitle.textContent = 'Thử lại nào!';
@@ -1838,6 +2015,19 @@
       document.getElementById('goReportBtn').addEventListener('click', () => { screen('report'); closeOverlay(); });
       document.getElementById('goReportFromMenuBtn').addEventListener('click', () => screen('report'));
       document.getElementById('startGameBtn').addEventListener('click', startGame);
+      document.getElementById('gameMode').addEventListener('change', () => {
+        const mode = document.getElementById('gameMode').value;
+        const timeCard = document.getElementById('gameTimeCard');
+        const chips = document.getElementById('tableChips');
+        const quickBtn = document.getElementById('quickSelectBtn');
+        const clearBtn = document.getElementById('clearSelectBtn');
+        const isNormal = mode === 'normal';
+        if (timeCard) timeCard.style.display = (mode === 'test') ? 'none' : '';
+        if (chips) chips.style.opacity = isNormal ? '' : '0.4';
+        if (quickBtn) quickBtn.style.display = isNormal ? '' : 'none';
+        if (clearBtn) clearBtn.style.display = isNormal ? '' : 'none';
+        refreshWeakListInfo();
+      });
       document.getElementById('quickSelectBtn').addEventListener('click', () => {
         [...els.tableChips.querySelectorAll('input')].forEach(i => i.checked = true);
         state.selectedTables = [2,3,4,5,6,7,8,9];
@@ -1883,6 +2073,7 @@
       wireEvents();
       renderReport();
       refreshStorageStatus();
+      refreshWeakListInfo();
       els.speedBar.style.width = '0%';
       if (state.soundEnabled) ensureAudio();
     }
