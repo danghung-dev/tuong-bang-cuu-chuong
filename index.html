@@ -283,6 +283,11 @@
       color: #fff;
       background: linear-gradient(180deg, #ff7088, #e6395a);
     }
+    button.shoot,
+    .pad button.shoot {
+      color: #fff;
+      background: linear-gradient(180deg, #3db8f5, #1a8fd1);
+    }
     button.small {
       border-radius: 14px;
       padding: 8px 12px;
@@ -329,6 +334,7 @@
     .battlefield {
       position: relative;
       min-height: 520px;
+      align-self: start;
       overflow: hidden;
       background:
         linear-gradient(180deg, rgba(255,255,255,.2), transparent),
@@ -578,6 +584,25 @@
       border-radius: 18px;
     }
 
+    .answer-display {
+      display: block;
+      width: 100%;
+      border-radius: 14px;
+      border: 2px solid #ccecff;
+      background: white;
+      min-height: 58px;
+      line-height: 58px;
+      cursor: default;
+      user-select: none;
+    }
+
+    .answer-display:empty::before {
+      content: "Nhập đáp án";
+      color: #aaa;
+      font-weight: 400;
+      font-size: 1rem;
+    }
+
     .feedback {
       min-height: 34px;
       text-align: center;
@@ -762,7 +787,7 @@
       }
 
       .battlefield {
-        min-height: 420px;
+        min-height: 300px;
       }
 
       .summary-boxes,
@@ -782,7 +807,7 @@
 
     @media (max-width: 560px) {
       .app { width: min(100% - 12px, 1200px); }
-      .panel, .topbar { padding: 14px; }
+      .panel, .topbar { padding: 10px 12px; }
       .summary-boxes,
       .result-stats,
       .stat-row { grid-template-columns: 1fr; }
@@ -793,6 +818,23 @@
       .explosion { right: 80px; bottom: 132px; }
       .battle-hud { grid-template-columns: 1fr; }
       .timer-ring { width: 84px; height: 84px; }
+
+      /* Game screen compact */
+      .game-grid { gap: 8px; }
+      .question-panel { gap: 8px; }
+      .battlefield { min-height: 220px; }
+
+      .question-box { padding: 10px 12px; }
+      .question-label { font-size: .75rem; margin-bottom: 2px; }
+      .question-text { font-size: 2rem; margin-bottom: 4px; }
+      .answer-input { font-size: 1.3rem; padding: 8px 12px; }
+      .speed-meter { gap: 4px; margin-top: 4px; }
+      .speed-meter strong, .speed-meter .tag { font-size: .8rem; }
+      .feedback { font-size: .85rem; padding-top: 0; }
+
+      .pad { gap: 7px; margin-top: 2px; }
+      .pad button { padding: 9px 0; font-size: 1.1rem; }
+      .panel h3 { font-size: .85rem; margin: 0 0 6px; }
     }
   </style>
 </head>
@@ -951,7 +993,7 @@
             <div class="question-label">Tính thật nhanh để bắn mạnh hơn</div>
             <div class="question-text" id="questionText">2 × 3 = ?</div>
             <div class="answer-row">
-              <input id="answerInput" class="answer-input" type="number" inputmode="numeric" autocomplete="off" placeholder="Nhập đáp án" />
+              <div id="answerInput" class="answer-input answer-display"></div>
             </div>
             <div class="feedback" id="feedback"></div>
             <div class="speed-meter">
@@ -1275,7 +1317,7 @@
       els.gameScreen.classList.toggle('active', name === 'game');
       els.reportScreen.classList.toggle('active', name === 'report');
       if (name === 'report') renderReport();
-      if (name === 'game') setTimeout(() => els.answerInput.focus(), 80);
+      if (name === 'game') els.answerInput.textContent = '';
     }
 
     function buildTableChips() {
@@ -1375,8 +1417,7 @@
       state.game.recentKeys.push(pick.key);
       state.game.recentKeys = state.game.recentKeys.slice(-4);
       els.questionText.textContent = `${pick.a} × ${pick.b} = ?`;
-      els.answerInput.value = '';
-      els.answerInput.focus();
+      els.answerInput.textContent = '';
       els.feedback.textContent = '';
       els.feedback.className = 'feedback';
     }
@@ -1545,7 +1586,7 @@
     function handleSubmit() {
       if (!state.game || state.game.ended || !state.game.currentQuestion) return;
       const q = state.game.currentQuestion;
-      const raw = els.answerInput.value.trim();
+      const raw = els.answerInput.textContent.trim();
       if (raw === '') {
         els.feedback.textContent = 'Nhập đáp án trước nhé!';
         els.feedback.className = 'feedback bad';
@@ -1779,22 +1820,21 @@
         btn.textContent = n;
         btn.addEventListener('click', () => {
           SFX.click();
-          els.answerInput.value += n;
-          els.answerInput.focus();
+          els.answerInput.textContent += n;
         });
         els.numberPad.appendChild(btn);
       });
       const enterBtn = document.createElement('button');
       enterBtn.type = 'button';
       enterBtn.textContent = 'Bắn!';
-      enterBtn.className = 'success';
+      enterBtn.className = 'shoot';
       enterBtn.addEventListener('click', handleSubmit);
       els.numberPad.appendChild(enterBtn);
     }
 
     function wireEvents() {
       document.getElementById('goMenuBtn').addEventListener('click', () => { screen('menu'); closeOverlay(); });
-      document.getElementById('goGameBtn').addEventListener('click', () => { screen('game'); closeOverlay(); els.answerInput.focus(); });
+      document.getElementById('goGameBtn').addEventListener('click', () => { screen('game'); closeOverlay(); });
       document.getElementById('goReportBtn').addEventListener('click', () => { screen('report'); closeOverlay(); });
       document.getElementById('goReportFromMenuBtn').addEventListener('click', () => screen('report'));
       document.getElementById('startGameBtn').addEventListener('click', startGame);
@@ -1808,9 +1848,6 @@
         state.selectedTables = [];
         SFX.click();
       });
-      els.answerInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') handleSubmit();
-      });
       document.getElementById('refreshReportBtn').addEventListener('click', renderReport);
       document.getElementById('clearHistoryBtn').addEventListener('click', clearHistory);
       document.getElementById('exportBtn').addEventListener('click', exportData);
@@ -1819,13 +1856,11 @@
       document.getElementById('viewReportAfterGameBtn').addEventListener('click', () => { closeOverlay(); screen('report'); });
       document.getElementById('backToMenuAfterGameBtn').addEventListener('click', () => { closeOverlay(); screen('menu'); });
       document.getElementById('padBackBtn').addEventListener('click', () => {
-        els.answerInput.value = els.answerInput.value.slice(0, -1);
-        els.answerInput.focus();
+        els.answerInput.textContent = els.answerInput.textContent.slice(0, -1);
         SFX.click();
       });
       document.getElementById('padClearBtn').addEventListener('click', () => {
-        els.answerInput.value = '';
-        els.answerInput.focus();
+        els.answerInput.textContent = '';
         SFX.click();
       });
       document.getElementById('toggleSoundInGameBtn').addEventListener('click', () => {
