@@ -20,6 +20,7 @@
         <button class="secondary" id="goMenuBtn">🏠 Trang chủ</button>
         <button class="ghost" id="goGameBtn">🎮 Chơi game</button>
         <button class="ghost" id="goReportBtn">📊 Xem report</button>
+        <button class="ghost" id="goWeakListBtn">📋 Danh sách ôn</button>
       </nav>
     </header>
 
@@ -293,6 +294,37 @@
           <div class="tips" style="margin-top:14px;">
             <strong>Gợi ý luyện tập:</strong> xem cột <em>Điểm yếu</em>, chọn 3–5 phép tính yếu nhất để bé chơi lại trong vài ngày liên tục.
           </div>
+        </div>
+
+      </div>
+    </section>
+
+    <section id="weakListScreen" class="screen">
+      <div class="panel">
+        <div class="report-header">
+          <div>
+            <h2>Danh sách cần ôn</h2>
+            <div class="helper" id="weakListCountText">Đang tải...</div>
+          </div>
+          <div class="buttons" style="margin-top:0;">
+            <button class="warn small" id="resetWeakListBtn">Reset danh sách</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Phép tính</th>
+                <th>Tiến độ</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="weakListTableBody"></tbody>
+          </table>
+        </div>
+        <div id="weakListEmpty" class="empty-state hidden">Bé đã thành thạo tất cả! Danh sách trống.</div>
+        <div class="tips" style="margin-top:12px;">
+          <strong>Tiến độ:</strong> ✅ = đã đúng liên tiếp. Đủ 3 lần ✅ thì câu đó được xóa khỏi danh sách.
         </div>
       </div>
     </section>

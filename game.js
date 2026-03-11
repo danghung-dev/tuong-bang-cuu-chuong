@@ -18,6 +18,7 @@ const els = {
   menuScreen: document.getElementById('menuScreen'),
   gameScreen: document.getElementById('gameScreen'),
   reportScreen: document.getElementById('reportScreen'),
+  weakListScreen: document.getElementById('weakListScreen'),
   resultOverlay: document.getElementById('resultOverlay'),
   tableChips: document.getElementById('tableChips'),
   gameTime: document.getElementById('gameTime'),
@@ -49,6 +50,9 @@ const els = {
   storageStatus: document.getElementById('storageStatus'),
   storageCountTag: document.getElementById('storageCountTag'),
   marioHpEl: document.getElementById('marioHpEl'),
+  weakListTableBody: document.getElementById('weakListTableBody'),
+  weakListEmpty: document.getElementById('weakListEmpty'),
+  weakListCountText: document.getElementById('weakListCountText'),
   resultBossImg: document.getElementById('resultBossImg'),
   resultTitle: document.getElementById('resultTitle'),
   resultMessage: document.getElementById('resultMessage'),
@@ -104,7 +108,7 @@ function normalizeDb(db) {
 function initWeakListIfNeeded() {
   if (!state.db.weakList) state.db.weakList = {};
   for (let a = 2; a <= 9; a++) {
-    for (let b = 1; b <= 10; b++) {
+    for (let b = 2; b <= 9; b++) {
       const key = `${a}x${b}`;
       if (!(key in state.db.weakList)) {
         state.db.weakList[key] = { streak: 0 };
@@ -116,7 +120,7 @@ function initWeakListIfNeeded() {
 function resetWeakList() {
   state.db.weakList = {};
   for (let a = 2; a <= 9; a++) {
-    for (let b = 1; b <= 10; b++) {
+    for (let b = 2; b <= 9; b++) {
       state.db.weakList[`${a}x${b}`] = { streak: 0 };
     }
   }
@@ -159,7 +163,7 @@ function makeWeakPool() {
 function makeTestPool() {
   const pool = [];
   for (let a = 2; a <= 9; a++) {
-    for (let b = 1; b <= 10; b++) {
+    for (let b = 2; b <= 9; b++) {
       const key = `${a}x${b}`;
       const w = (state.game && state.game.recentKeys.includes(key)) ? 0.35 : 1;
       pool.push({ key, a, b, answer: a * b, weight: w });
@@ -274,7 +278,9 @@ function screen(name) {
   els.menuScreen.classList.toggle('active', name === 'menu');
   els.gameScreen.classList.toggle('active', name === 'game');
   els.reportScreen.classList.toggle('active', name === 'report');
+  els.weakListScreen.classList.toggle('active', name === 'weakList');
   if (name === 'report') renderReport();
+  if (name === 'weakList') renderWeakList();
   if (name === 'game') els.answerInput.textContent = '';
 }
 
@@ -326,7 +332,7 @@ function setQuestionStats(key, stats) {
 function makePool(tables) {
   const pool = [];
   tables.forEach(a => {
-    for (let b = 1; b <= 10; b++) {
+    for (let b = 2; b <= 9; b++) {
       const key = `${a}x${b}`;
       const stats = getQuestionStats(key);
       const seen = stats.seen || 0;
@@ -761,6 +767,57 @@ function closeOverlay() {
   els.resultOverlay.classList.remove('show');
 }
 
+function deleteWeakEntry(key) {
+  if (state.db.weakList && key in state.db.weakList) {
+    delete state.db.weakList[key];
+    saveDb();
+    renderWeakList();
+    refreshWeakListInfo();
+  }
+}
+
+function renderWeakList() {
+  if (!els.weakListTableBody) return;
+  const wl = state.db.weakList || {};
+  const entries = Object.entries(wl).sort(([ka], [kb]) => {
+    const [aa, ab] = ka.split('x').map(Number);
+    const [ba, bb] = kb.split('x').map(Number);
+    return aa - ba || ab - bb;
+  });
+
+  const count = entries.length;
+  const total = 64; // 8 tables × 8 multipliers (2-9)
+  if (els.weakListCountText) {
+    els.weakListCountText.textContent = count === 0
+      ? 'Bé đã thành thạo tất cả!'
+      : `${count} / ${total} phép tính còn cần luyện`;
+  }
+
+  els.weakListTableBody.innerHTML = '';
+  if (!count) {
+    els.weakListEmpty.classList.remove('hidden');
+    return;
+  }
+  els.weakListEmpty.classList.add('hidden');
+
+  entries.forEach(([key, entry]) => {
+    const [a, b] = key.split('x').map(Number);
+    const streak = (entry && entry.streak) || 0;
+    const tr = document.createElement('tr');
+    let streakHtml = '';
+    for (let i = 0; i < MARIO_MAX_HP; i++) {
+      streakHtml += i < streak ? '✅' : '⬜';
+    }
+    tr.innerHTML = `
+      <td><strong>${a} × ${b}</strong> = ${a * b}</td>
+      <td><span class="wl-streak">${streakHtml}</span></td>
+      <td><button class="wl-delete-btn" title="Xóa khỏi danh sách">✕</button></td>
+    `;
+    tr.querySelector('.wl-delete-btn').addEventListener('click', () => deleteWeakEntry(key));
+    els.weakListTableBody.appendChild(tr);
+  });
+}
+
 function renderReport() {
   const rows = Object.values(state.db.questions).map(q => {
     const seen = Number(q.seen || 0);
@@ -857,6 +914,7 @@ function importData(file) {
       state.db = normalizeDb(parsed);
       saveDb();
       renderReport();
+      renderWeakList();
       alert('Import dữ liệu thành công!');
     } catch (err) {
       console.error(err);
@@ -872,6 +930,7 @@ function clearHistory() {
   state.db = createEmptyDb();
   saveDb();
   renderReport();
+  renderWeakList();
 }
 
 function buildPad() {
@@ -899,6 +958,7 @@ function wireEvents() {
   document.getElementById('goMenuBtn').addEventListener('click', () => { screen('menu'); closeOverlay(); });
   document.getElementById('goGameBtn').addEventListener('click', () => { screen('game'); closeOverlay(); });
   document.getElementById('goReportBtn').addEventListener('click', () => { screen('report'); closeOverlay(); });
+  document.getElementById('goWeakListBtn').addEventListener('click', () => { screen('weakList'); closeOverlay(); });
   document.getElementById('goReportFromMenuBtn').addEventListener('click', () => screen('report'));
   document.getElementById('startGameBtn').addEventListener('click', startGame);
   document.getElementById('gameMode').addEventListener('change', () => {
@@ -925,6 +985,13 @@ function wireEvents() {
     SFX.click();
   });
   document.getElementById('refreshReportBtn').addEventListener('click', renderReport);
+  document.getElementById('resetWeakListBtn').addEventListener('click', () => {
+    if (!confirm('Reset danh sách cần ôn? Tất cả phép tính 2×2 đến 9×9 sẽ được thêm lại.')) return;
+    resetWeakList();
+    saveDb();
+    renderWeakList();
+    refreshWeakListInfo();
+  });
   document.getElementById('clearHistoryBtn').addEventListener('click', clearHistory);
   document.getElementById('exportBtn').addEventListener('click', exportData);
   els.importFileInput.addEventListener('change', (e) => importData(e.target.files[0]));
