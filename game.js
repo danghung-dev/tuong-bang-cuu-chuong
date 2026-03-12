@@ -3,43 +3,27 @@ const DEFAULT_TIME = 150;
 const SLOW_THRESHOLD_MS = 10000;
 const MARIO_MAX_HP = 3;
 
-// ── Adventure Level Definitions ───────────────────────────────────────────────
+// ── Định nghĩa các màn phiêu lưu ──────────────────────────────────────────────
 // pos: [left%, top%] trên map.jpg
 const ADVENTURE_LEVELS = [
-  { id: 'level2',     label: 'Bang 2',       type: 'level',     table: 2,    next: 'level3',      pos: [13, 46] },
-  { id: 'level3',     label: 'Bang 3',       type: 'level',     table: 3,    next: 'level4',      pos: [22, 62] },
-  { id: 'level4',     label: 'Bang 4',       type: 'level',     table: 4,    next: 'level5',      pos: [36, 28] },
-  { id: 'level5',     label: 'Bang 5',       type: 'level',     table: 5,    next: 'challenge1',  pos: [51, 20] },
-  { id: 'challenge1', label: 'Thu Thach 1',  type: 'challenge', tables: [2,3,4,5], focus: [3,4],  next: 'level6',      pos: [47, 44] },
-  { id: 'level6',     label: 'Bang 6',       type: 'level',     table: 6,    next: 'level7',      pos: [41, 72] },
-  { id: 'level7',     label: 'Bang 7',       type: 'level',     table: 7,    next: 'challenge2',  pos: [55, 80] },
-  { id: 'challenge2', label: 'Thu Thach 2',  type: 'challenge', tables: [6,7], focus: [],          next: 'level8',      pos: [63, 62] },
-  { id: 'level8',     label: 'Bang 8',       type: 'level',     table: 8,    next: 'level9',      pos: [72, 45] },
-  { id: 'level9',     label: 'Bang 9',       type: 'level',     table: 9,    next: 'challenge3',  pos: [87, 62] },
-  { id: 'challenge3', label: 'Thu Thach 3',  type: 'challenge', tables: [8,9], focus: [],          next: 'boss_final',  pos: [80, 76] },
-  { id: 'boss_final', label: 'BOSS CUOI',    type: 'boss',      tables: [2,3,4,5,6,7,8,9],        next: null,          pos: [90, 15] },
+  { id: 'level2',     label: 'Bảng 2',       type: 'level',     table: 2,    next: 'level3',      pos: [13, 46] },
+  { id: 'level3',     label: 'Bảng 3',       type: 'level',     table: 3,    next: 'level4',      pos: [22, 62] },
+  { id: 'level4',     label: 'Bảng 4',       type: 'level',     table: 4,    next: 'level5',      pos: [36, 28] },
+  { id: 'level5',     label: 'Bảng 5',       type: 'level',     table: 5,    next: 'challenge1',  pos: [51, 20] },
+  { id: 'challenge1', label: 'Thử Thách 1',  type: 'challenge', tables: [2,3,4,5], focus: [3,4],  next: 'level6',     pos: [47, 44] },
+  { id: 'level6',     label: 'Bảng 6',       type: 'level',     table: 6,    next: 'level7',      pos: [41, 72] },
+  { id: 'level7',     label: 'Bảng 7',       type: 'level',     table: 7,    next: 'challenge2',  pos: [55, 80] },
+  { id: 'challenge2', label: 'Thử Thách 2',  type: 'challenge', tables: [6,7], focus: [],          next: 'level8',     pos: [63, 62] },
+  { id: 'level8',     label: 'Bảng 8',       type: 'level',     table: 8,    next: 'level9',      pos: [72, 45] },
+  { id: 'level9',     label: 'Bảng 9',       type: 'level',     table: 9,    next: 'challenge3',  pos: [87, 62] },
+  { id: 'challenge3', label: 'Thử Thách 3',  type: 'challenge', tables: [8,9], focus: [],          next: 'boss_final', pos: [80, 76] },
+  { id: 'boss_final', label: 'BOSS CUỐI',    type: 'boss',      tables: [2,3,4,5,6,7,8,9],        next: null,         pos: [90, 15] },
 ];
 const ADV_START_POS = [5, 84];
 
-// ── Labels hiển thị tiếng Việt (không dùng emoji để tránh lỗi font) ───────────
-const LEVEL_LABELS = {
-  'level2': 'Bang 2',
-  'level3': 'Bang 3',
-  'level4': 'Bang 4',
-  'level5': 'Bang 5',
-  'challenge1': 'Thu Thach 1',
-  'level6': 'Bang 6',
-  'level7': 'Bang 7',
-  'challenge2': 'Thu Thach 2',
-  'level8': 'Bang 8',
-  'level9': 'Bang 9',
-  'challenge3': 'Thu Thach 3',
-  'boss_final': 'BOSS CUOI',
-};
-
 const state = {
   soundEnabled: true,
-  currentScreen: 'menu',
+  currentScreen: 'adventure',
   selectedTables: [2,3,4,5,6,7,8,9],
   currentQuestion: null,
   game: null,
@@ -118,7 +102,7 @@ function loadDb() {
     const parsed = JSON.parse(raw);
     return normalizeDb(parsed);
   } catch (err) {
-    console.warn('Khong doc duoc du lieu cu:', err);
+    console.warn('Không đọc được dữ liệu cũ:', err);
     return createEmptyDb();
   }
 }
@@ -261,8 +245,7 @@ function makeTestPool() {
   return pool;
 }
 
-// Pool cho challenge mode: chỉ lấy từ weak list của các bảng đó
-// Nếu weak list trống thì fallback về tất cả các phép
+// Pool cho challenge: chỉ lấy từ weak list, fallback về tất cả nếu trống
 function makeAdventureChallengePool(tables, focusTables) {
   const pool = [];
   const weakList = state.db.weakList || {};
@@ -307,8 +290,8 @@ function refreshWeakListInfo() {
     const total = 64;
     const mastered = total - count;
     el.innerHTML = count === 0
-      ? '<strong>Xuat sac!</strong> Be da thanh thao toan bo bang cuu chuong 2-9. Danh sach se duoc khoi dong lai.'
-      : `Danh sach luyen tap: <strong>${count} / ${total}</strong> phep tinh can on. Da thanh thao: <strong>${mastered}</strong>.`;
+      ? '<strong>Xuất sắc!</strong> Bé đã thành thạo toàn bộ bảng cửu chương 2–9. Danh sách sẽ được khởi động lại.'
+      : `Danh sách luyện tập: <strong>${count} / ${total}</strong> phép tính cần ôn. Đã thành thạo: <strong>${mastered}</strong>.`;
     el.classList.add('show');
   } else {
     el.classList.remove('show');
@@ -428,7 +411,7 @@ function buildTableChips() {
     wrap.className = 'table-chip';
     wrap.innerHTML = `
       <input id="table-${n}" type="checkbox" value="${n}" ${state.selectedTables.includes(n) ? 'checked' : ''}>
-      <label for="table-${n}">Bang ${n}</label>
+      <label for="table-${n}">Bảng ${n}</label>
     `;
     const input = wrap.querySelector('input');
     input.addEventListener('change', () => {
@@ -499,12 +482,11 @@ function nextQuestion() {
   if (!state.game) return;
   const mode = state.game.mode;
 
-  // Adventure level mode: pick from pending multipliers
+  // Chế độ màn học: chọn ngẫu nhiên từ các phép chưa làm đúng
   if (mode === 'adventure_level') {
     const a = state.game.levelTable;
     const pending = [...state.game.levelNeeded];
     if (!pending.length) { endGame(true); return; }
-    // Avoid recently seen if possible
     const available = pending.filter(b => !state.game.recentKeys.includes(`${a}x${b}`));
     const pickArr = available.length ? available : pending;
     const b = pickArr[Math.floor(Math.random() * pickArr.length)];
@@ -512,7 +494,7 @@ function nextQuestion() {
     state.game.currentQuestion = { key, a, b, answer: a * b, startedAt: performance.now() };
     state.game.recentKeys.push(key);
     state.game.recentKeys = state.game.recentKeys.slice(-3);
-    els.questionText.textContent = `${a} x ${b} = ?`;
+    els.questionText.textContent = `${a} × ${b} = ?`;
     els.answerInput.textContent = '';
     els.feedback.textContent = '';
     els.feedback.className = 'feedback';
@@ -532,7 +514,6 @@ function nextQuestion() {
   } else if (mode === 'adventure_boss') {
     pool = makeWeakPool();
     if (!pool.length) {
-      // Fallback: nếu weak list hết, dùng tất cả
       pool = makePool([2,3,4,5,6,7,8,9]);
     }
   } else {
@@ -543,13 +524,13 @@ function nextQuestion() {
   state.game.currentQuestion = { ...pick, startedAt: performance.now() };
   state.game.recentKeys.push(pick.key);
   state.game.recentKeys = state.game.recentKeys.slice(-4);
-  els.questionText.textContent = `${pick.a} x ${pick.b} = ?`;
+  els.questionText.textContent = `${pick.a} × ${pick.b} = ?`;
   els.answerInput.textContent = '';
   els.feedback.textContent = '';
   els.feedback.className = 'feedback';
 }
 
-// ── Start Adventure Level ──────────────────────────────────────────────────────
+// ── Bắt đầu màn phiêu lưu ─────────────────────────────────────────────────────
 
 function startAdventureLevel(levelId) {
   const levelDef = ADVENTURE_LEVELS.find(l => l.id === levelId);
@@ -587,7 +568,7 @@ function startAdventureLevel(levelId) {
       phase: 1,
       strictMode: false,
       wrongStreak: 0,
-      marioHp: null,  // no HP loss in level mode
+      marioHp: null,  // không mất mạng khi học
       currentQuestion: null,
     };
   } else if (levelDef.type === 'challenge') {
@@ -653,28 +634,26 @@ function startAdventureLevel(levelId) {
   updateMarioHp();
 
   const timerLabel = document.getElementById('timerLabel');
-  if (timerLabel) timerLabel.textContent = levelDef.type === 'level' ? 'Hoan thanh' : 'Thoi gian';
+  if (timerLabel) timerLabel.textContent = levelDef.type === 'level' ? 'Hoàn thành' : 'Thời gian';
 
-  // Update question label
   if (els.questionLabel) {
     if (levelDef.type === 'level') {
-      els.questionLabel.textContent = `Tra loi dung het 8 phep de qua man - Bang ${levelDef.table}`;
+      els.questionLabel.textContent = `Bảng ${levelDef.table} – Trả lời đúng hết 8 phép để qua màn!`;
     } else if (levelDef.type === 'challenge') {
-      els.questionLabel.textContent = 'Thu thach! Chi ra cac phep tinh con yeu';
+      els.questionLabel.textContent = 'Thử thách! Chỉ ra các phép tính còn yếu';
     } else {
-      els.questionLabel.textContent = 'BOSS CUOI! Tat ca bang 2-9 - phai danh bai!';
+      els.questionLabel.textContent = 'BOSS CUỐI! Tất cả bảng 2–9 – phải đánh bại!';
     }
   }
 
-  // Update game tips
   const gameTips = document.getElementById('gameTips');
   if (gameTips) {
     if (levelDef.type === 'level') {
-      gameTips.innerHTML = '<strong>Man hoc:</strong> Tra loi dung tat ca 8 phep tinh trong bang. Sai thi cau do se xuat hien lai. Khong co gioi han thoi gian!';
+      gameTips.innerHTML = '<strong>Màn học:</strong> Trả lời đúng tất cả 8 phép tính trong bảng. Sai thì câu đó sẽ xuất hiện lại. Không có giới hạn thời gian!';
     } else if (levelDef.type === 'challenge') {
-      gameTips.innerHTML = '<strong>Thu thach:</strong> Chi xuat hien cac phep tinh be con yeu. Danh bai boss trong thoi gian quy dinh!';
+      gameTips.innerHTML = '<strong>Thử thách:</strong> Chỉ xuất hiện các phép tính bé còn yếu. Đánh bại boss trong thời gian quy định!';
     } else {
-      gameTips.innerHTML = '<strong>Boss cuoi:</strong> Tong hop tat ca bang 2-9. Game se random cac phep tinh be con yeu nhat. Chien thang de chien thang hanh trinh!';
+      gameTips.innerHTML = '<strong>Boss cuối:</strong> Tổng hợp tất cả bảng 2–9. Game sẽ random các phép tính bé còn yếu nhất. Chiến thắng để hoàn thành hành trình!';
     }
   }
 
@@ -688,7 +667,7 @@ function startAdventureLevel(levelId) {
   if (levelDef.type !== 'level') startTimerLoop();
 }
 
-// ── Free play game start ───────────────────────────────────────────────────────
+// ── Chế độ chơi tự do ─────────────────────────────────────────────────────────
 
 function startGame() {
   const modeEl = document.getElementById('gameMode');
@@ -741,13 +720,15 @@ function startGame() {
   updateMarioHp();
 
   const timerLabel = document.getElementById('timerLabel');
-  if (timerLabel) timerLabel.textContent = mode === 'test' ? 'Cau dung' : 'Thoi gian';
+  if (timerLabel) timerLabel.textContent = mode === 'test' ? 'Câu đúng' : 'Thời gian';
 
-  if (els.questionLabel) els.questionLabel.textContent = 'Tinh that nhanh de ban manh hon';
+  if (els.questionLabel) els.questionLabel.textContent = 'Tính thật nhanh để bắn mạnh hơn';
   if (els.levelProgressWrap) els.levelProgressWrap.classList.add('hidden');
 
   const gameTips = document.getElementById('gameTips');
-  if (gameTips) gameTips.innerHTML = '<strong>Luat choi:</strong> tra loi dung cang nhanh thi dan cang manh. Neu het gio ma boss con mau thi be thua, nhung game se nho cac cau yeu de luyen them sau.';
+  if (gameTips) gameTips.innerHTML = '<strong>Luật chơi:</strong> trả lời đúng càng nhanh thì đạn càng mạnh. Nếu hết giờ mà boss còn máu thì bé thua, nhưng game sẽ nhớ các câu yếu để luyện thêm sau.';
+
+  if (els.bossNameText) els.bossNameText.textContent = 'Boss Browser giả mạo';
 
   updateHud();
   screen('game');
@@ -779,7 +760,7 @@ function stopTimerLoop() {
   }
 }
 
-// ── Speed & damage ─────────────────────────────────────────────────────────────
+// ── Tốc độ & sát thương ───────────────────────────────────────────────────────
 
 function speedFromTime(ms) {
   return clamp(1 - (ms - 700) / 5300, 0.12, 1);
@@ -791,7 +772,7 @@ function damageFromSpeed(speed) {
   return Math.round(base + speed * 22);
 }
 
-// ── Record answer ──────────────────────────────────────────────────────────────
+// ── Ghi nhận câu trả lời ───────────────────────────────────────────────────────
 
 function recordAnswer(question, isCorrect, responseMs, userAnswer, skipped = false) {
   const key = question.key;
@@ -837,10 +818,10 @@ function updateHud() {
     els.timerText.textContent = `${done}/8`;
     const hpPercent = clamp((remaining / 8) * 100, 0, 100);
     els.bossHpBar.style.width = hpPercent + '%';
-    els.bossHpText.textContent = `Da hoc: ${done} / 8 phep`;
-    if (els.bossNameText) els.bossNameText.textContent = `Bang ${g.levelTable} - Can hoc`;
-    els.selectedTablesText.textContent = `Bang ${g.levelTable}`;
-    els.bossPhaseTag.textContent = done === 0 ? 'Bat dau' : done < 4 ? 'Dang hoc' : done < 8 ? 'Gan xong!' : 'Hoan thanh!';
+    els.bossHpText.textContent = `Đã học: ${done} / 8 phép`;
+    if (els.bossNameText) els.bossNameText.textContent = `Bảng ${g.levelTable} – Cần học`;
+    els.selectedTablesText.textContent = `Bảng ${g.levelTable}`;
+    els.bossPhaseTag.textContent = done === 0 ? 'Bắt đầu' : done < 4 ? 'Đang học' : done < 8 ? 'Gần xong!' : 'Hoàn thành!';
     updateMarioHp();
     return;
   }
@@ -855,36 +836,35 @@ function updateHud() {
   els.bossHpBar.style.width = hpPercent + '%';
 
   if (g.mode === 'test') {
-    els.bossHpText.textContent = `Cau: ${g.correct} / 15`;
+    els.bossHpText.textContent = `Câu: ${g.correct} / 15`;
   } else if (g.mode === 'adventure_challenge') {
     els.bossHpText.textContent = `HP: ${Math.max(0, Math.ceil(g.bossHp))} / ${g.bossMaxHp}`;
-    if (els.bossNameText) els.bossNameText.textContent = `Thu thach - Bang ${g.challengeTables.join(', ')}`;
+    if (els.bossNameText) els.bossNameText.textContent = `Thử thách – Bảng ${g.challengeTables.join(', ')}`;
   } else if (g.mode === 'adventure_boss') {
     els.bossHpText.textContent = `HP: ${Math.max(0, Math.ceil(g.bossHp))} / ${g.bossMaxHp}`;
-    if (els.bossNameText) els.bossNameText.textContent = 'BOSS CUOI - Lan dai Bowser';
+    if (els.bossNameText) els.bossNameText.textContent = 'BOSS CUỐI – Lâu đài Bowser';
   } else {
     els.bossHpText.textContent = `HP: ${Math.max(0, Math.ceil(g.bossHp))} / ${g.bossMaxHp}`;
-    if (els.bossNameText) els.bossNameText.textContent = 'Boss Browser gia mao';
   }
 
   if (g.mode === 'auto') {
-    els.selectedTablesText.textContent = 'Tu dong';
+    els.selectedTablesText.textContent = 'Tự động';
   } else if (g.mode === 'test') {
-    els.selectedTablesText.textContent = 'Kiem tra';
+    els.selectedTablesText.textContent = 'Kiểm tra';
   } else if (g.mode === 'adventure_challenge') {
-    els.selectedTablesText.textContent = `Bang ${g.challengeTables.join(',')}`;
+    els.selectedTablesText.textContent = `Bảng ${g.challengeTables.join(',')}`;
   } else if (g.mode === 'adventure_boss') {
-    els.selectedTablesText.textContent = 'Bang 2-9';
+    els.selectedTablesText.textContent = 'Bảng 2–9';
   } else {
-    els.selectedTablesText.textContent = `Bang: ${g.tables.join(', ')}`;
+    els.selectedTablesText.textContent = `Bảng: ${g.tables.join(', ')}`;
   }
 
   g.phase = hpPercent <= 35 ? 3 : hpPercent <= 70 ? 2 : 1;
-  els.bossPhaseTag.textContent = `Vong ${g.phase}`;
+  els.bossPhaseTag.textContent = `Vòng ${g.phase}`;
   updateMarioHp();
 }
 
-// ── Level progress display ─────────────────────────────────────────────────────
+// ── Tiến độ màn học ────────────────────────────────────────────────────────────
 
 function updateLevelProgress() {
   if (!els.levelProgressWrap || !els.levelProgressGrid) return;
@@ -898,8 +878,8 @@ function updateLevelProgress() {
   const g = state.game;
   const done = g.levelDone ? g.levelDone.size : 0;
 
-  if (els.levelProgressTitle) els.levelProgressTitle.textContent = `Bang ${g.levelTable}`;
-  if (els.levelProgressCount) els.levelProgressCount.textContent = `${done}/8 hoan thanh`;
+  if (els.levelProgressTitle) els.levelProgressTitle.textContent = `Bảng ${g.levelTable}`;
+  if (els.levelProgressCount) els.levelProgressCount.textContent = `${done}/8 hoàn thành`;
 
   els.levelProgressGrid.innerHTML = '';
   for (let b = 2; b <= 9; b++) {
@@ -908,16 +888,16 @@ function updateLevelProgress() {
 
     const cell = document.createElement('div');
     cell.className = `lp-cell ${isDone ? 'lp-done' : isCurrent ? 'lp-current' : 'lp-pending'}`;
+    // Chỉ hiển thị phép tính, KHÔNG hiện đáp án (để bé tự tính)
     cell.innerHTML = `
-      <div class="lp-eq">${g.levelTable}x${b}</div>
-      <div class="lp-ans">${g.levelTable * b}</div>
-      <div class="lp-status">${isDone ? 'OK' : isCurrent ? '?' : ''}</div>
+      <div class="lp-eq">${g.levelTable}×${b}</div>
+      <div class="lp-status">${isDone ? '✓' : isCurrent ? '?' : ''}</div>
     `;
     els.levelProgressGrid.appendChild(cell);
   }
 }
 
-// ── Animations ─────────────────────────────────────────────────────────────────
+// ── Hoạt ảnh ──────────────────────────────────────────────────────────────────
 
 function animateShot(damage, power) {
   const projectile = els.projectile;
@@ -969,13 +949,7 @@ function animateShot(damage, power) {
 function updateMarioHp() {
   if (!els.marioHpEl) return;
   const g = state.game;
-  if (!g || g.marioHp === null) { els.marioHpEl.textContent = ''; return; }
-  let html = '';
-  for (let i = 0; i < MARIO_MAX_HP; i++) {
-    html += i < g.marioHp ? 'HP' : '--';
-    if (i < MARIO_MAX_HP - 1) html += ' ';
-  }
-  // Use hearts via innerHTML with safe chars
+  if (!g || g.marioHp === null) { els.marioHpEl.innerHTML = ''; return; }
   els.marioHpEl.innerHTML = Array.from({ length: MARIO_MAX_HP }, (_, i) =>
     `<span class="${i < g.marioHp ? 'hp-full' : 'hp-empty'}">${i < g.marioHp ? '&#10084;' : '&#9825;'}</span>`
   ).join('');
@@ -1005,14 +979,14 @@ function animateBossFireAttack(onHit) {
   }, 900);
 }
 
-// ── Submit answer ──────────────────────────────────────────────────────────────
+// ── Xử lý câu trả lời ─────────────────────────────────────────────────────────
 
 function handleSubmit() {
   if (!state.game || state.game.ended || !state.game.currentQuestion) return;
   const q = state.game.currentQuestion;
   const raw = els.answerInput.textContent.trim();
   if (raw === '') {
-    els.feedback.textContent = 'Nhap dap an truoc nhe!';
+    els.feedback.textContent = 'Nhập đáp án trước nhé!';
     els.feedback.className = 'feedback bad';
     return;
   }
@@ -1028,7 +1002,7 @@ function handleSubmit() {
     const speed = speedFromTime(ms);
     const damage = (state.game.mode === 'test') ? 1 : damageFromSpeed(speed);
 
-    // Adventure level: mark multiplier as done
+    // Chế độ màn học: đánh dấu phép tính đã xong
     if (state.game.mode === 'adventure_level') {
       const b = q.b;
       state.game.levelNeeded.delete(b);
@@ -1036,13 +1010,10 @@ function handleSubmit() {
       state.game.bossHp = state.game.levelNeeded.size;
       updateLevelProgress();
       if (!state.game.levelNeeded.size) {
-        // All 8 done!
-        state.game.bossHp = 0;
-        els.feedback.textContent = `Chuan roi! +1 phep hoan thanh`;
+        els.feedback.textContent = `Chuẩn rồi! +1 phép hoàn thành`;
         els.feedback.className = 'feedback ok';
         SFX.shoot(speed);
         setTimeout(() => SFX.hit(speed), 120);
-        animateShot(1, speed);
         updateHud();
         setTimeout(() => endGame(true), 500);
         return;
@@ -1052,12 +1023,12 @@ function handleSubmit() {
     }
 
     els.speedBar.style.width = `${Math.round(speed * 100)}%`;
-    els.speedLabel.textContent = speed > 0.8 ? 'Sieu nhanh!' : speed > 0.55 ? 'Rat tot!' : speed > 0.35 ? 'Tot!' : 'Trung roi!';
+    els.speedLabel.textContent = speed > 0.8 ? 'Siêu nhanh!' : speed > 0.55 ? 'Rất tốt!' : speed > 0.35 ? 'Tốt!' : 'Trúng rồi!';
 
     if (state.game.mode === 'adventure_level') {
-      els.feedback.textContent = `Chuan! +1 phep hoan thanh (${formatMs(ms)})`;
+      els.feedback.textContent = `Chuẩn! +1 phép hoàn thành (${formatMs(ms)})`;
     } else {
-      els.feedback.textContent = `Chuan roi! ${formatMs(ms)} - Sat thuong ${damage}`;
+      els.feedback.textContent = `Chuẩn rồi! ${formatMs(ms)} • Sát thương ${damage}`;
     }
     els.feedback.className = 'feedback ok';
     SFX.shoot(speed);
@@ -1073,18 +1044,18 @@ function handleSubmit() {
     state.game.wrong += 1;
     state.game.wrongStreak += 1;
     els.speedBar.style.width = '0%';
-    els.speedLabel.textContent = 'Thu lai nhe';
-    els.feedback.textContent = `Chua dung. Dap an la ${q.answer}.`;
+    els.speedLabel.textContent = 'Thử lại nhé';
+    els.feedback.textContent = `Chưa đúng. Đáp án là ${q.answer}.`;
     els.feedback.className = 'feedback bad';
     SFX.wrong();
 
     if (state.game.strictMode && state.game.wrongStreak >= 3) {
       state.game.timeLeft = Math.max(0, state.game.timeLeft - 3);
       state.game.wrongStreak = 0;
-      els.feedback.textContent += ' Bi choang mat 3 giay!';
+      els.feedback.textContent += ' Bị choáng mất 3 giây!';
     }
 
-    // Boss breathes fire (not in level mode)
+    // Boss phun lửa (trừ màn học)
     if (state.game.marioHp !== null) {
       animateBossFireAttack(() => {
         if (!state.game || state.game.ended) return;
@@ -1106,17 +1077,17 @@ function skipQuestion() {
   recordAnswer(q, false, ms, null, true);
   state.game.wrong += 1;
   state.game.wrongStreak += 1;
-  els.feedback.textContent = `Bo qua. Dap an dung la ${q.answer}.`;
+  els.feedback.textContent = `Bỏ qua. Đáp án đúng là ${q.answer}.`;
   els.feedback.className = 'feedback bad';
   els.speedBar.style.width = '0%';
-  els.speedLabel.textContent = 'Da bo qua';
+  els.speedLabel.textContent = 'Đã bỏ qua';
   SFX.wrong();
   if (state.game.strictMode) state.game.timeLeft = Math.max(0, state.game.timeLeft - 1.5);
   updateHud();
   nextQuestion();
 }
 
-// ── End game ───────────────────────────────────────────────────────────────────
+// ── Kết thúc trận ─────────────────────────────────────────────────────────────
 
 function endGame(win, reason = '') {
   if (!state.game || state.game.ended) return;
@@ -1140,42 +1111,41 @@ function endGame(win, reason = '') {
   const isAdventure = ['adventure_level', 'adventure_challenge', 'adventure_boss'].includes(state.game.mode);
 
   if (win) {
-    const isClear = state.game.mode === 'adventure_level';
-    if (isClear) SFX.levelClear(); else SFX.win();
+    if (state.game.mode === 'adventure_level') SFX.levelClear(); else SFX.win();
 
     const bossImg = els.boss.querySelector('img');
     if (bossImg) { bossImg.src = 'assets/fake-browser-boss-dead.png'; bossImg.classList.add('boss-dead'); }
     els.resultBossImg.classList.remove('hidden');
 
-    if (isAdventure && win) completeAdventureLevel(state.game.levelId);
+    if (isAdventure) completeAdventureLevel(state.game.levelId);
 
     if (state.game.mode === 'adventure_level') {
-      els.resultTitle.textContent = 'Qua man!';
-      els.resultMessage.textContent = `Be da hoc thuoc Bang ${state.game.levelTable}! Tat ca 8 phep tinh deu dung!`;
+      els.resultTitle.textContent = 'Qua màn!';
+      els.resultMessage.textContent = `Bé đã học thuộc Bảng ${state.game.levelTable}! Tất cả 8 phép tính đều đúng!`;
     } else if (state.game.mode === 'adventure_challenge') {
-      els.resultTitle.textContent = 'Vuot thu thach!';
-      els.resultMessage.textContent = `Xuat sac! Be da vu qua thu thach Bang ${state.game.challengeTables.join(',')}!`;
+      els.resultTitle.textContent = 'Vượt thử thách!';
+      els.resultMessage.textContent = `Xuất sắc! Bé đã vượt qua thử thách Bảng ${state.game.challengeTables.join(',')}!`;
     } else if (state.game.mode === 'adventure_boss') {
-      els.resultTitle.textContent = 'CHIEN THANG BOSS CUOI!';
-      els.resultMessage.textContent = 'Tuyet voi! Be da chinh phuc Lan dai Bowser va toan bo bang cuu chuong 2-9!';
+      els.resultTitle.textContent = 'CHIẾN THẮNG BOSS CUỐI!';
+      els.resultMessage.textContent = 'Tuyệt vời! Bé đã chinh phục Lâu đài Bowser và toàn bộ bảng cửu chương 2–9!';
     } else if (state.game.mode === 'test') {
-      els.resultTitle.textContent = 'Kiem tra hoan thanh!';
-      els.resultMessage.textContent = 'Be da tra loi dung 15 cau. Xuat sac!';
+      els.resultTitle.textContent = 'Kiểm tra hoàn thành!';
+      els.resultMessage.textContent = 'Bé đã trả lời đúng 15 câu. Xuất sắc!';
     } else {
-      els.resultTitle.textContent = 'Chien thang!';
-      els.resultMessage.textContent = 'Be da ha boss Browser gia mao roi!';
+      els.resultTitle.textContent = 'Chiến thắng!';
+      els.resultMessage.textContent = 'Bé đã hạ boss Browser giả mạo rồi!';
     }
   } else {
     SFX.lose();
     els.resultBossImg.classList.add('hidden');
     if (state.game.mode === 'adventure_level') {
-      els.resultTitle.textContent = 'Thu lai nao!';
-      els.resultMessage.textContent = 'Man hoc khong co gioi han - co gang tra loi dung het nhe!';
+      els.resultTitle.textContent = 'Thử lại nào!';
+      els.resultMessage.textContent = 'Màn học không có giới hạn – cố gắng trả lời đúng hết nhé!';
     } else {
-      els.resultTitle.textContent = 'Thu lai nao!';
+      els.resultTitle.textContent = 'Thử lại nào!';
       els.resultMessage.textContent = reason === 'fire'
-        ? `Mario bi boss thieu mat ${MARIO_MAX_HP} lan! Hoc thuoc hon de tranh lua nhe.`
-        : 'Het gio roi ma boss van con mau. Minh choi lai de manh hon nhe.';
+        ? `Mario bị boss thiêu mất ${MARIO_MAX_HP} lần! Học thuộc hơn để tránh lửa nhé.`
+        : 'Hết giờ rồi mà boss vẫn còn máu. Mình chơi lại để mạnh hơn nhé.';
     }
   }
 
@@ -1185,10 +1155,9 @@ function endGame(win, reason = '') {
   els.resultWrong.textContent = state.game.wrong;
   els.resultAccuracy.textContent = accuracy + '%';
   els.resultRemain.textContent = state.game.mode === 'adventure_level'
-    ? (state.game.levelNeeded ? state.game.levelNeeded.size : 0) + ' phep'
+    ? (state.game.levelNeeded ? state.game.levelNeeded.size : 0) + ' phép'
     : Math.max(0, Math.ceil(state.game.bossHp));
 
-  // Show/hide adventure back button
   if (els.backToAdventureBtn) {
     els.backToAdventureBtn.style.display = isAdventure ? '' : 'none';
   }
@@ -1204,7 +1173,7 @@ function closeOverlay() {
   els.resultOverlay.classList.remove('show');
 }
 
-// ── Adventure Map Rendering ────────────────────────────────────────────────────
+// ── Render bản đồ phiêu lưu ───────────────────────────────────────────────────
 
 function getCharacterPos(levelId) {
   if (!levelId || levelId === 'start') return ADV_START_POS;
@@ -1218,10 +1187,9 @@ function renderAdventureMap() {
   const wrap = els.adventureMapWrap;
   if (!wrap) return;
 
-  // Remove existing markers
   wrap.querySelectorAll('.level-marker').forEach(el => el.remove());
 
-  // Position character (tuong.png)
+  // Di chuyển nhân vật
   const tuong = els.tuongChar;
   if (tuong) {
     const pos = getCharacterPos(adv.characterPos);
@@ -1229,7 +1197,7 @@ function renderAdventureMap() {
     tuong.style.top = pos[1] + '%';
   }
 
-  // Add level markers
+  // Tạo marker cho từng màn
   ADVENTURE_LEVELS.forEach(level => {
     const isCompleted = adv.completedLevels.includes(level.id);
     const isUnlocked = adv.unlockedLevels.includes(level.id);
@@ -1240,9 +1208,17 @@ function renderAdventureMap() {
     marker.style.top = level.pos[1] + '%';
     marker.dataset.levelId = level.id;
 
-    let statusIcon = isCompleted ? '&#10003;' : isUnlocked ? (level.type === 'challenge' ? '!' : level.type === 'boss' ? 'B' : '*') : 'X';
-    let bgClass = level.type === 'boss' ? 'lm-boss' : level.type === 'challenge' ? 'lm-challenge' : '';
-    marker.innerHTML = `<span class="marker-icon ${bgClass}">${statusIcon}</span><span class="marker-label">${level.label}</span>`;
+    const iconChar = isCompleted ? '&#10003;'
+      : level.type === 'boss' ? 'B'
+      : level.type === 'challenge' ? '!'
+      : '&#9733;';
+    const iconClass = level.type === 'boss' ? 'lm-boss' : level.type === 'challenge' ? 'lm-challenge' : '';
+
+    const playBtn = isUnlocked
+      ? `<span class="marker-play-btn">CHƠI</span>`
+      : '';
+
+    marker.innerHTML = `<span class="marker-icon ${iconClass}">${iconChar}</span><span class="marker-label">${level.label}</span>${playBtn}`;
 
     if (isUnlocked || isCompleted) {
       marker.addEventListener('click', () => startAdventureLevel(level.id));
@@ -1254,12 +1230,12 @@ function renderAdventureMap() {
 }
 
 function getLevelDescription(level) {
-  if (level.type === 'level') return `8 phep tinh bang ${level.table} - Dung het moi qua man`;
+  if (level.type === 'level') return `8 phép tính bảng ${level.table} – Đúng hết mới qua màn`;
   if (level.type === 'challenge') {
-    const focusTxt = level.focus && level.focus.length ? ` (trong tam: bang ${level.focus.join(',')})` : '';
-    return `On tap bang ${level.tables.join(', ')}${focusTxt} - Chi ra cac phep con yeu`;
+    const focusTxt = level.focus && level.focus.length ? ` (trọng tâm: bảng ${level.focus.join(',')})` : '';
+    return `Ôn tập bảng ${level.tables.join(', ')}${focusTxt} – Chỉ ra các phép còn yếu`;
   }
-  if (level.type === 'boss') return 'Tong ket tat ca bang 2-9 - Tu danh sach phep yeu nhat';
+  if (level.type === 'boss') return 'Tổng kết tất cả bảng 2–9 – Từ danh sách phép yếu nhất';
   return '';
 }
 
@@ -1280,7 +1256,7 @@ function renderAdventureLevelList() {
     <div class="adv-progress-bar-wrap">
       <div class="adv-progress-bar-fill" style="width:${pct}%"></div>
     </div>
-    <small>Hoan thanh: <strong>${completedCount} / ${totalCount}</strong> man</small>
+    <small>Hoàn thành: <strong>${completedCount} / ${totalCount}</strong> màn</small>
   `;
   el.appendChild(progressEl);
 
@@ -1291,8 +1267,8 @@ function renderAdventureLevelList() {
     const item = document.createElement('div');
     item.className = `adv-level-item ${isCompleted ? 'adl-done' : isUnlocked ? 'adl-open' : 'adl-locked'}`;
 
-    let typeChar = level.type === 'challenge' ? '[!]' : level.type === 'boss' ? '[B]' : '[+]';
-    let statusText = isCompleted ? 'Xong' : isUnlocked ? 'Choi' : 'Khoa';
+    const typeChar = level.type === 'challenge' ? '[!]' : level.type === 'boss' ? '[B]' : '[+]';
+    const statusText = isCompleted ? 'Xong' : isUnlocked ? 'Chơi' : 'Khóa';
 
     item.innerHTML = `
       <span class="adv-type-icon">${typeChar}</span>
@@ -1311,7 +1287,7 @@ function renderAdventureLevelList() {
   });
 }
 
-// ── Weak list render ───────────────────────────────────────────────────────────
+// ── Danh sách cần ôn ──────────────────────────────────────────────────────────
 
 function deleteWeakEntry(key) {
   if (state.db.weakList && key in state.db.weakList) {
@@ -1335,8 +1311,8 @@ function renderWeakList() {
   const total = 64;
   if (els.weakListCountText) {
     els.weakListCountText.textContent = count === 0
-      ? 'Be da thanh thao tat ca!'
-      : `${count} / ${total} phep tinh con can luyen`;
+      ? 'Bé đã thành thạo tất cả!'
+      : `${count} / ${total} phép tính còn cần luyện`;
   }
 
   els.weakListTableBody.innerHTML = '';
@@ -1352,19 +1328,21 @@ function renderWeakList() {
     const tr = document.createElement('tr');
     let streakHtml = '';
     for (let i = 0; i < MARIO_MAX_HP; i++) {
-      streakHtml += i < streak ? '<span class="wl-ok">OK</span>' : '<span class="wl-empty">--</span>';
+      streakHtml += i < streak
+        ? '<span class="wl-ok">OK</span>'
+        : '<span class="wl-empty">--</span>';
     }
     tr.innerHTML = `
-      <td><strong>${a} x ${b}</strong> = ${a * b}</td>
+      <td><strong>${a} × ${b}</strong> = ${a * b}</td>
       <td><span class="wl-streak">${streakHtml}</span></td>
-      <td><button class="wl-delete-btn" title="Xoa khoi danh sach">X</button></td>
+      <td><button class="wl-delete-btn" title="Xóa khỏi danh sách">✕</button></td>
     `;
     tr.querySelector('.wl-delete-btn').addEventListener('click', () => deleteWeakEntry(key));
     els.weakListTableBody.appendChild(tr);
   });
 }
 
-// ── Report render ──────────────────────────────────────────────────────────────
+// ── Report ─────────────────────────────────────────────────────────────────────
 
 function renderReport() {
   const rows = Object.values(state.db.questions).map(q => {
@@ -1390,10 +1368,10 @@ function renderReport() {
   const avgTime = totals.seen ? totals.time / totals.seen : 0;
 
   els.summaryBoxes.innerHTML = `
-    <div class="summary-box">Tong tran<strong>${state.db.totalSessions}</strong></div>
-    <div class="summary-box">Phep tinh da hoc<strong>${totalQuestions}</strong></div>
-    <div class="summary-box">Do chinh xac<strong>${overallAccuracy}%</strong></div>
-    <div class="summary-box">TB thoi gian<strong>${formatMs(avgTime)}</strong></div>
+    <div class="summary-box">Tổng trận<strong>${state.db.totalSessions}</strong></div>
+    <div class="summary-box">Phép tính đã học<strong>${totalQuestions}</strong></div>
+    <div class="summary-box">Độ chính xác<strong>${overallAccuracy}%</strong></div>
+    <div class="summary-box">TB thời gian<strong>${formatMs(avgTime)}</strong></div>
   `;
 
   els.reportTableBody.innerHTML = '';
@@ -1407,7 +1385,7 @@ function renderReport() {
     const tr = document.createElement('tr');
     if (row.weakness >= 8) tr.classList.add('weak');
     tr.innerHTML = `
-      <td><strong>${row.a} x ${row.b}</strong> = ${row.answer}</td>
+      <td><strong>${row.a} × ${row.b}</strong> = ${row.answer}</td>
       <td>${row.correct}</td>
       <td>${row.wrong}</td>
       <td>${Math.round(row.accuracy * 100)}%</td>
@@ -1421,17 +1399,17 @@ function renderReport() {
 }
 
 function weaknessLabel(row) {
-  if (row.wrong >= 4 || row.accuracy < 0.55) return 'Can luyen gap';
-  if (row.avgMs >= SLOW_THRESHOLD_MS || row.slow >= 3) return 'Con cham';
-  if (row.wrong >= 1) return 'Can on them';
-  return 'On';
+  if (row.wrong >= 4 || row.accuracy < 0.55) return 'Cần luyện gấp';
+  if (row.avgMs >= SLOW_THRESHOLD_MS || row.slow >= 3) return 'Còn chậm';
+  if (row.wrong >= 1) return 'Cần ôn thêm';
+  return 'Ổn';
 }
 
 function refreshStorageStatus() {
   const count = Object.keys(state.db.questions).length;
-  els.storageCountTag.textContent = `${count} phep tinh`;
+  els.storageCountTag.textContent = `${count} phép tính`;
   const latest = state.db.updatedAt ? new Date(state.db.updatedAt).toLocaleString('vi-VN') : '-';
-  els.storageStatus.textContent = `Cap nhat: ${latest}`;
+  els.storageStatus.textContent = `Cập nhật: ${latest}`;
 }
 
 // ── Export / Import ────────────────────────────────────────────────────────────
@@ -1457,17 +1435,17 @@ function importData(file) {
       saveDb();
       renderReport();
       renderWeakList();
-      alert('Import du lieu thanh cong!');
+      alert('Import dữ liệu thành công!');
     } catch (err) {
       console.error(err);
-      alert('File JSON khong hop le.');
+      alert('File JSON không hợp lệ.');
     }
   };
   reader.readAsText(file, 'utf-8');
 }
 
 function clearHistory() {
-  const ok = confirm('Ban co chac muon xoa toan bo lich su hoc tap khong?');
+  const ok = confirm('Bạn có chắc muốn xóa toàn bộ lịch sử học tập không?');
   if (!ok) return;
   state.db = createEmptyDb();
   saveDb();
@@ -1475,7 +1453,7 @@ function clearHistory() {
   renderWeakList();
 }
 
-// ── Number pad ─────────────────────────────────────────────────────────────────
+// ── Bàn phím số ───────────────────────────────────────────────────────────────
 
 function buildPad() {
   const nums = ['1','2','3','4','5','6','7','8','9','0'];
@@ -1492,13 +1470,13 @@ function buildPad() {
   });
   const enterBtn = document.createElement('button');
   enterBtn.type = 'button';
-  enterBtn.textContent = 'Ban!';
+  enterBtn.textContent = 'Bắn!';
   enterBtn.className = 'shoot';
   enterBtn.addEventListener('click', handleSubmit);
   els.numberPad.appendChild(enterBtn);
 }
 
-// ── Wire events ────────────────────────────────────────────────────────────────
+// ── Kết nối sự kiện ───────────────────────────────────────────────────────────
 
 function wireEvents() {
   document.getElementById('goMenuBtn').addEventListener('click', () => { screen('menu'); closeOverlay(); });
@@ -1512,7 +1490,7 @@ function wireEvents() {
 
   document.getElementById('advBackBtn').addEventListener('click', () => screen('menu'));
   document.getElementById('advResetBtn').addEventListener('click', () => {
-    if (!confirm('Reset toan bo tien do phieu luu? Be se phai bat dau lai tu dau.')) return;
+    if (!confirm('Reset toàn bộ tiến độ phiêu lưu? Bé sẽ phải bắt đầu lại từ đầu.')) return;
     resetAdventureState();
     saveDb();
     renderAdventureMap();
@@ -1537,7 +1515,6 @@ function wireEvents() {
     state.selectedTables = [2,3,4,5,6,7,8,9];
     SFX.click();
   });
-
   document.getElementById('clearSelectBtn').addEventListener('click', () => {
     [...els.tableChips.querySelectorAll('input')].forEach(i => i.checked = false);
     state.selectedTables = [];
@@ -1546,7 +1523,7 @@ function wireEvents() {
 
   document.getElementById('refreshReportBtn').addEventListener('click', renderReport);
   document.getElementById('resetWeakListBtn').addEventListener('click', () => {
-    if (!confirm('Reset danh sach can on? Tat ca phep tinh 2x2 den 9x9 se duoc them lai.')) return;
+    if (!confirm('Reset danh sách cần ôn? Tất cả phép tính 2×2 đến 9×9 sẽ được thêm lại.')) return;
     resetWeakList();
     saveDb();
     renderWeakList();
@@ -1588,7 +1565,7 @@ function wireEvents() {
     if (state.soundEnabled) ensureAudio();
   });
 
-  // Keyboard support
+  // Bàn phím vật lý
   document.addEventListener('keydown', (e) => {
     if (state.currentScreen !== 'game' || !state.game || state.game.ended) return;
     if (e.key >= '0' && e.key <= '9') {
@@ -1606,7 +1583,7 @@ function wireEvents() {
   });
 }
 
-// ── Init ───────────────────────────────────────────────────────────────────────
+// ── Khởi động ─────────────────────────────────────────────────────────────────
 
 function init() {
   initAdventureState();
@@ -1618,6 +1595,8 @@ function init() {
   refreshWeakListInfo();
   els.speedBar.style.width = '0%';
   if (state.soundEnabled) ensureAudio();
+  // Mở trang thì vào thẳng màn Phiêu Lưu
+  renderAdventureMap();
 }
 
 init();
